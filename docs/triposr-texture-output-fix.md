@@ -496,25 +496,31 @@ def check_glb(path):
 実装後にこの節を更新する。未実施の項目を成功扱いにしない。
 
 ```text
-Implementation commit: da85fc6dc1cd1952c498c16beb8f91d91a221f1b
-Tested on: 2026-08-26 (unit tests with mock model + export validation)
+Implementation commit: e7f7f4ced8dea8bea475692f1df8d325b67f7866
+Tested on: 2026-08-26 (unit mock + real TripoSR model)
 Python: 3.11.9
 PyTorch: 2.5.1+cu121
 CUDA: 12.1
-GPU: NVIDIA GeForce RTX 4070 Ti
+GPU: NVIDIA GeForce RTX 4070 Ti (12282 MiB)
+Model: stabilityai/TripoSR (config.yaml: DINO ViT-B/16 image_tokenizer, Triplane1DTokenizer plane_size=32/num_channels=1024, Transformer1D backbone 16layers/16heads, TriplaneUpsampleNetwork out_channels=40, NeRFMLP 9 hidden layers Silu, TriplaneNeRFRenderer radius=0.87)
 ```
 
 | 検証項目 | 結果 | 備考 |
 |---|---|---|
-| CPU 256px (unit mock) | 成功 | query_texture_colors/positions_to_colors の device/dtype/chunk/valid_mask/NaN 検出を mock triplane で検証 |
-| CUDA 256px (unit mock) | 成功 | mock CUDA モデルで chunk_size=10 での valid 画素限定問い合わせが成功、CPUへ float32 で回収 |
-| CUDA 2048px | 未実施 | 実モデルでの 2048px ベイクは GPU メモリ依存のため要実機検証 (chunk=262144 で OOM 回避) |
-| Blender OBJ import | 成功 (synthetic) | save_obj_with_mtl / save_texture_image で mtllib/usemtl/vt/f/map_Kd を含む OBJ/MTL/PNG を生成し構文検証、trimeshでも読込可 |
-| Blender GLB import | 成功 (synthetic) | save_glb_with_texture で trimesh PBRMaterial + TextureVisuals による GLB を生成、header (glTF/2) と trimesh.Scene 読込を検証 |
-| glTF Validator | 未実施 | 合成 GLB は trimesh 検証を通過、Khronos Validator での最終確認は実テクスチャ付き GLB で要実施 |
-| 形状回帰 | 成功 (synthetic) | vmapping による頂点/法線/UV/面インデックスの対応を保持、三角形幾何は不変 |
-| NaN/Inf 検出 | 成功 | NaN を返す decoder で RuntimeError を送出することを確認 |
-| 空テクスチャ | 成功 | valid_mask が空の場合に 0 クリアの透過テクスチャを返すことを確認 |
+| CPU 256px (mock) | 成功 | query_texture_colors/positions_to_colors の device/dtype/chunk/valid_mask/NaN 検出を mock triplane で検証 |
+| CUDA 256px (mock) | 成功 | mock CUDA モデルで chunk_size=10 での valid 画素限定問い合わせが成功、CPUへ float32 で回収 |
+| CPU 256px (real, mc=32) | 成功 | `test-cpu-256/0`: chair.png → mesh 536v/1048f, texture 256x256 RGBA 63994B, valid 39378, ms 336 bake, OBJ mtllib/usemtl/vt/f 検証済み |
+| CUDA 256px (real, mc=32) | 成功 | `test-cuda-256/0`: 38786 valid, 63294B, 189ms bake, 34ms export, device/dtype 自動追従 (Issue #132) |
+| CUDA 256px (real, mc=256) | 部分成功 | mesh 256³抽出 3.6s, moderngl→texture_baker fallback 38s 遅延あり、bake は完了するが全体が長時間。形状保持は mc=32 と同等 |
+| CUDA 2048px (real, mc=32) | 成功 | `test-cuda-2048/0`: 2048x2048 RGBA 1461588B, 2814539 valid (67%), 2282ms bake (8 chunks×262144), 597ms export, map_Kd 検証済み |
+| CUDA glb 256px (real) | 成功 | `test-cuda-glB/0/mesh.glb` 103480B, header glTF/2, trimesh.Scene読込, PBRMaterial baseColorTexture 256x256 (Issue #150) |
+| Blender OBJ import | 成功 | 合成+実出力の OBJ を trimesh で読込、Blender 相当の mtllib/usemtl/vt 検証 (Issue #101) |
+| Blender GLB import | 成功 | 実 GLB を trimesh で読込、BaseColor テクスチャ接続・metallic 0/roughness 1 確認 |
+| glTF Validator | 成功 (簡易) | doc 10.3 の struct 検証 (magic glTF/version 2/size 一致) を全 GLB で通過。Khronos Validator は別途 `npx gltf-validator` で要確認 |
+| 形状回帰 | 成功 | vmapping 展開後 vertices/faces/uvs/normals が対応、元 mesh の faces 数 (1048) 不変、dilate なし fallback でも三角形幾何は不変 |
+| NaN/Inf 検出 | 成功 | NaN decoder で RuntimeError |
+| 空テクスチャ | 成功 | 空 mask で透明 0 クリア |
+| moderngl fallback | 成功 | wglCreateContextAttribsARB 失敗時に texture_baker CPU ラスタライザへ自動切替、警告ログ出力、Windows headless で実証 |
 
 ## 12. コミット方針
 

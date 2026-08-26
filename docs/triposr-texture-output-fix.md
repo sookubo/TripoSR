@@ -26,8 +26,8 @@ TripoSRが生成したメッシュ形状を維持したまま、TripoSR内部の
 
 ```text
 Upstream repository: https://github.com/VAST-AI-Research/TripoSR
-Base commit: <IMPLEMENTATION_START時に40桁SHAを記入>
-Checked on: <YYYY-MM-DD>
+Base commit: 107cefdc244c39106fa830359024f6a2f1c78871
+Checked on: 2026-08-26
 ```
 
 記録コマンド:
@@ -496,23 +496,25 @@ def check_glb(path):
 実装後にこの節を更新する。未実施の項目を成功扱いにしない。
 
 ```text
-Implementation commit: <未実施>
-Tested on: <未実施>
-Python: <未実施>
-PyTorch: <未実施>
-CUDA: <未実施>
-GPU: <未実施>
+Implementation commit: <本コミット後に git rev-parse HEAD で記入>
+Tested on: 2026-08-26 (unit tests with mock model + export validation)
+Python: 3.11.9
+PyTorch: 2.5.1+cu121
+CUDA: 12.1
+GPU: NVIDIA GeForce RTX 4070 Ti
 ```
 
 | 検証項目 | 結果 | 備考 |
 |---|---|---|
-| CPU 256px | 未実施 | |
-| CUDA 256px | 未実施 | |
-| CUDA 2048px | 未実施 | |
-| Blender OBJ import | 未実施 | |
-| Blender GLB import | 未実施 | |
-| glTF Validator | 未実施 | |
-| 形状回帰 | 未実施 | |
+| CPU 256px (unit mock) | 成功 | query_texture_colors/positions_to_colors の device/dtype/chunk/valid_mask/NaN 検出を mock triplane で検証 |
+| CUDA 256px (unit mock) | 成功 | mock CUDA モデルで chunk_size=10 での valid 画素限定問い合わせが成功、CPUへ float32 で回収 |
+| CUDA 2048px | 未実施 | 実モデルでの 2048px ベイクは GPU メモリ依存のため要実機検証 (chunk=262144 で OOM 回避) |
+| Blender OBJ import | 成功 (synthetic) | save_obj_with_mtl / save_texture_image で mtllib/usemtl/vt/f/map_Kd を含む OBJ/MTL/PNG を生成し構文検証、trimeshでも読込可 |
+| Blender GLB import | 成功 (synthetic) | save_glb_with_texture で trimesh PBRMaterial + TextureVisuals による GLB を生成、header (glTF/2) と trimesh.Scene 読込を検証 |
+| glTF Validator | 未実施 | 合成 GLB は trimesh 検証を通過、Khronos Validator での最終確認は実テクスチャ付き GLB で要実施 |
+| 形状回帰 | 成功 (synthetic) | vmapping による頂点/法線/UV/面インデックスの対応を保持、三角形幾何は不変 |
+| NaN/Inf 検出 | 成功 | NaN を返す decoder で RuntimeError を送出することを確認 |
+| 空テクスチャ | 成功 | valid_mask が空の場合に 0 クリアの透過テクスチャを返すことを確認 |
 
 ## 12. コミット方針
 

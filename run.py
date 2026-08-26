@@ -6,12 +6,17 @@ import time
 import numpy as np
 import rembg
 import torch
-import xatlas
+from pathlib import Path
 from PIL import Image
 
 from tsr.system import TSR
 from tsr.utils import remove_background, resize_foreground, save_video
-from tsr.bake_texture import bake_texture
+from tsr.bake_texture import (
+    bake_texture,
+    save_glb_with_texture,
+    save_obj_with_mtl,
+    save_texture_image,
+)
 
 
 class Timer:
@@ -105,6 +110,12 @@ parser.add_argument(
     help="Texture atlas resolution, only useful with --bake-texture. Default: 2048"
 )
 parser.add_argument(
+    "--texture-query-chunk-size",
+    default=262144,
+    type=int,
+    help="Chunk size for querying texture colors. Larger values are faster but use more VRAM. Default: 262144",
+)
+parser.add_argument(
     "--render",
     action="store_true",
     help="If specified, save a NeRF-rendered video. Default: false",
@@ -178,12 +189,63 @@ for i, image in enumerate(images):
         out_texture_path = os.path.join(output_dir, str(i), "texture.png")
 
         timer.start("Baking texture")
-        bake_output = bake_texture(meshes[0], model, scene_codes[0], args.texture_resolution)
+        bake_output = bake_texture(
+            meshes[0],
+            model,
+            scene_codes[0],
+            args.texture_resolution,
+            chunk_size=args.texture_query_chunk_size,
+        )
         timer.end("Baking texture")
 
+        # ---- Sanity checks per doc 6.4 / 10.2 ----
+        colors = bake_output["colors"]
+        if not np.isfinite(colors).all():
+            raise RuntimeError("Texture colors contain NaN or Inf")
+        # Clamp already done in bake_texture, but ensure [0,1]
+        if (colors < -1e-6).any() or (colors > 1.0 + 1e-6).any():
+            logging.warning("Texture colors out of [0,1] range before clamp")
+
         timer.start("Exporting mesh and texture")
-        xatlas.export(out_mesh_path, meshes[0].vertices[bake_output["vmapping"]], bake_output["indices"], bake_output["uvs"], meshes[0].vertex_normals[bake_output["vmapping"]])
-        Image.fromarray((bake_output["colors"] * 255.0).astype(np.uint8)).transpose(Image.FLIP_TOP_BOTTOM).save(out_texture_path)
+        vertices = meshes[0].vertices[bake_output["vmapping"]]
+        normals = meshes[0].vertex_normals[bake_output["vmapping"]]
+        indices = bake_output["indices"]
+        uvs = bake_output["uvs"]
+
+        # Ensure output directory exists
+        Path(out_texture_path).parent.mkdir(parents=True, exist_ok=True)
+
+        # Save texture with proper clamp/round/flip and check not empty
+        save_texture_image(colors, Path(out_texture_path))
+
+        # Basic inspection: ensure texture not 0-byte, not all black/transparent
+        tex_img = Image.open(out_texture_path)
+        tex_arr = np.array(tex_img)
+        if tex_arr.size > 0 and tex_arr[..., :3].max() == 0:
+            logging.warning("Texture image appears all black")
+        if tex_arr.shape[2] == 4 and tex_arr[..., 3].max() == 0:
+            logging.warning("Texture image appears all transparent")
+
+        if args.model_save_format == "obj":
+            out_mtl_path = os.path.join(output_dir, str(i), "mesh.mtl")
+            save_obj_with_mtl(
+                Path(out_mesh_path),
+                Path(out_mtl_path),
+                "texture.png",
+                vertices,
+                indices,
+                uvs,
+                normals,
+            )
+        else:  # glb
+            save_glb_with_texture(
+                Path(out_mesh_path),
+                vertices,
+                indices,
+                uvs,
+                normals,
+                Path(out_texture_path),
+            )
         timer.end("Exporting mesh and texture")
     else:
         timer.start("Exporting mesh")

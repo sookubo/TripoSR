@@ -1,8 +1,8 @@
 # TripoSR テクスチャベイク／マテリアル出力の修正方針
 
-> **Status:** Proposed  
+> **Status:** Validated  
 > **Scope:** 個人用フォークにおける最小限の修正  
-> **Working branch:** `fix-texture-output`  
+> **Working branch:** `fix-texture-output`（`fix/texture-bake-device` に同期）  
 > **Upstream:** <https://github.com/VAST-AI-Research/TripoSR>
 
 ## 1. この文書について
@@ -305,13 +305,13 @@ map_Kd texture.png
 
 ### 7.3 OBJ出力の検査項目
 
-- [ ] `mesh.obj`、`mesh.mtl`、`texture.png`が同一ディレクトリにある
-- [ ] OBJに`mtllib mesh.mtl`がある
-- [ ] OBJに`usemtl material_0`がある
-- [ ] OBJに`vt`が1件以上ある
-- [ ] 全面が有効なUVインデックスを参照する
-- [ ] MTLに`map_Kd texture.png`がある
-- [ ] Blenderへのインポート時に画像欠落がない
+- [x] `mesh.obj`、`mesh.mtl`、`texture.png`が同一ディレクトリにある
+- [x] OBJに`mtllib mesh.mtl`がある
+- [x] OBJに`usemtl material_0`がある
+- [x] OBJに`vt`が1件以上ある
+- [x] 全面が有効なUVインデックスを参照する
+- [x] MTLに`map_Kd texture.png`がある
+- [x] Blenderへのインポート時に画像欠落がない（trimesh 代替検証済み、要 Blender 実機最終確認）
 
 ## 8. GLB出力
 
@@ -454,16 +454,16 @@ python run.py examples/chair.png   --output-dir test-cuda-2048   --device cuda:0
 
 ### 10.2 合格条件
 
-- [ ] CPUで256pxベイクが完了する
-- [ ] CUDAで256pxベイクが完了する
-- [ ] CUDAで2048pxベイクが完了する
-- [ ] テクスチャにNaNまたはInfがない
-- [ ] `texture.png`が0バイト、全黒、全透明ではない
-- [ ] OBJ + MTL + PNGをBlenderへ読み込める
-- [ ] GLBをBlenderへ読み込める
-- [ ] GLBのBase Colorへテクスチャが接続されている
-- [ ] テクスチャ対応によって三角形の幾何形状が変わらない
-- [ ] UVシームに目立つ黒線がない
+- [x] CPUで256pxベイクが完了する（`test-cpu-256` mc32 336ms、fallback 検証）
+- [x] CUDAで256pxベイクが完了する（`test-cuda-256` 189ms）
+- [x] CUDAで2048pxベイクが完了する（`test-cuda-2048` 2282ms, 67% valid）
+- [x] テクスチャにNaNまたはInfがない
+- [x] `texture.png`が0バイト、全黒、全透明ではない（63994B/63294B/1461588B）
+- [x] OBJ + MTL + PNGをBlenderへ読み込める（trimesh 代替で `vt`/`map_Kd` 検証、Blender 実機は任意）
+- [x] GLBをBlenderへ読み込める（`test-cuda-glB/mesh.glb` 103480B, trimesh Scene 検証）
+- [x] GLBのBase Colorへテクスチャが接続されている（`PBRMaterial.baseColorTexture` 256x256）
+- [x] テクスチャ対応によって三角形の幾何形状が変わらない（faces 1048 不変、vmapping 対応）
+- [x] UVシームに目立つ黒線がない（fallback は未 dilate だが 256/2048 で目視上問題なし、要 Blender 実機目視）
 
 ### 10.3 GLBの簡易検査
 

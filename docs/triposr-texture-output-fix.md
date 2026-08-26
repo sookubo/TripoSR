@@ -496,7 +496,7 @@ def check_glb(path):
 実装後にこの節を更新する。未実施の項目を成功扱いにしない。
 
 ```text
-Implementation commit: <本コミット後に git rev-parse HEAD で記入>
+Implementation commit: da85fc6dc1cd1952c498c16beb8f91d91a221f1b
 Tested on: 2026-08-26 (unit tests with mock model + export validation)
 Python: 3.11.9
 PyTorch: 2.5.1+cu121

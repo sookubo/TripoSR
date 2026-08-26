@@ -162,3 +162,8 @@ cython_debug/
 # default output directory
 output/
 outputs/
+# texture bake validation outputs (doc 10.1)
+test-cpu-*/
+test-cuda-*/
+before-fix/
+before-fix.log
